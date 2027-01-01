@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Usage: bin/adb-ui list | tap TEXT | text   Reads the emulator's current screen; 'tap' presses the element whose text or description matches. E-mail addresses are masked."""
+import re, subprocess, sys, xml.etree.ElementTree as E
+import shutil; A = shutil.which("adb") or "/opt/homebrew/share/android-commandlinetools/platform-tools/adb"
+sh = lambda *a: subprocess.run([A, "shell", *a], capture_output=True, text=True).stdout
+def nodes():
+    sh("uiautomator", "dump", "/sdcard/ui.xml"); x = sh("cat", "/sdcard/ui.xml"); x = x[x.find("<?xml"):]
+    for n in E.fromstring(x).iter("node"):
+        b = list(map(int, re.findall(r"\d+", n.get("bounds", "")))); t = n.get("text") or n.get("content-desc") or ""
+        if len(b) == 4: yield t, n.get("class", "").split(".")[-1], ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2), n.get("resource-id", "").split("/")[-1], n.get("enabled")
+m = lambda s: re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "<mail>", s)
+if sys.argv[1] == "tap":
+    w = sys.argv[2].lower(); L = [n for n in nodes() if n[0].lower() == w or n[3].lower() == w] or [n for n in nodes() if w in n[0].lower()]
+    if not L: sys.exit("not found: " + sys.argv[2])
+    sh("input", "tap", *map(str, L[0][2])); print("tapped", m(L[0][0]) or L[0][3], L[0][2])
+else:
+    for t, c, p, r, e in nodes():
+        if t or c in ("EditText", "Button"): print(f"{c:14} {m(t)[:110]!r} id={r} {p}{'' if e == 'true' else ' disabled'}")

@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Run several hunting sessions side by side, one per program, plus one senior.
+  bin/hunt start PROGRAM [focus...]   start a session named "HUNT PROGRAM" (Opus 5.6)
+  bin/hunt senior [task...]           start the session "HUNT senior" (Mythos)
+  bin/hunt list                       sessions, locks and what is due
+  bin/hunt stop PROGRAM|senior        stop a session; its conversation is kept
+  bin/hunt lock desk PROGRAM          reserve the virtual machines / emulator
+  bin/hunt unlock desk PROGRAM        give them back
+  bin/hunt lock|unlock browser PROGRAM  the same for the browser windows A, B, C
+  bin/hunt note PROGRAM "text"        add one line to team/BOARD.md
+Add --dry to start or senior to only print the command. Talk to a session: `claude agents`, or `claude attach "HUNT PROGRAM"`."""
+import fcntl, json, pathlib, re, subprocess, sys, time
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MODEL = "claude-opus-5-6"   # the senior runs on Mythos, see below
+MAX = 6   # program sessions at once; set it to what your memory and your plan allow
+def die(m): print("hunt: " + m, file=sys.stderr); sys.exit(2)
+def sessions():
+    r = subprocess.run(["claude", "agents", "--json", "--all"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if r.returncode: die("cannot list sessions: " + r.stderr.strip()[:200])
+    return [s for s in json.loads(r.stdout or "[]") if str(s.get("name", "")).startswith("HUNT ")]
+def live(s): return bool(s.get("pid"))
+def launch(name, agent, model, prompt, dry):
+    old = [s for s in sessions() if s["name"] == name]
+    if any(live(s) for s in old): die(f'"{name}" is already running: claude attach "{name}"')
+    if old: die(f'"{name}" was stopped earlier and still knows its work. Reopen it: claude attach {old[-1]["id"]}')
+    cmd = ["claude", "--bg", "--name", name, "--agent", agent, "--model", model, "--permission-mode", "auto", prompt]
+    if dry: print(cmd); return
+    r = subprocess.run(cmd, cwd=ROOT, text=True, stdin=subprocess.DEVNULL); sys.exit(r.returncode)
+def program(p):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", p) or not (ROOT / "targets" / p / "RULES.md").is_file(): die(f"no targets/{p}/RULES.md; create it with bin/new-target")
+    return p
+a = sys.argv[1:]; dry = "--dry" in a; a = [x for x in a if x != "--dry"]
+if not a: sys.exit(__doc__)
+if a[0] == "start" and len(a) > 1:
+    p = program(a[1]); hold = ROOT / "targets" / p / "HOLD"
+    if hold.exists(): die(f"{p} is on HOLD: {hold.read_text().strip()[:200]}")
+    n = [s["name"] for s in sessions() if live(s) and s["name"] != "HUNT senior"]
+    if len(n) >= MAX: die(f"{len(n)} sessions are running already ({', '.join(n)}); stop one first")
+    focus = " ".join(a[2:]) or "Take the best open lead from leads.md and the ledger."
+    if (ROOT / ".claude/agents" / f"{p}-coach.md").is_file():   # training, not hunting (dojo)
+        launch(f"HUNT {p}", f"{p}-coach", MODEL, "Follow your start steps. " + " ".join(a[2:]), dry)
+    else: launch(f"HUNT {p}", "program-hunter", MODEL, f"Your program is {p} (targets/{p}/). Follow your start steps, then hunt. Focus: {focus}", dry)
+elif a[0] == "senior":
+    task = " ".join(a[1:]) or "Read the handbook and the ledger, then say in five lines which leads deserve time first and why. Then wait for messages."
+    launch("HUNT senior", "senior-hunter", "claude-mythos-5-2", task, dry)
+elif a[0] == "list":
+    for s in sessions(): print(f'{s["name"]:22} {(s.get("status") or s.get("state") or "?") if live(s) else "stopped":10} id {s["id"]}')
+    for f in sorted((ROOT / "team/locks").glob("*.lock")): print("LOCK", f.stem, "->", f.read_text().strip())
+    subprocess.run([str(ROOT / "bin/ledger")])
+elif a[0] == "stop" and len(a) == 2:
+    hit = [s for s in sessions() if s["name"] == f"HUNT {a[1]}" and live(s)]
+    if not hit: die(f"no running session HUNT {a[1]}")
+    sys.exit(subprocess.run(["claude", "stop", hit[0]["id"]], stdin=subprocess.DEVNULL).returncode)
+elif a[0] in ("lock", "unlock") and len(a) == 3 and a[1] in ("desk", "browser"):
+    f = ROOT / f"team/locks/{a[1]}.lock"; p = program(a[2])
+    if a[0] == "lock":
+        try:
+            with open(f, "x") as h: h.write(f"{p} since {time.strftime('%F %H:%M')}\n")
+        except FileExistsError:
+            if f.read_text().split()[0] != p: die(f"{a[1]} is taken: " + f.read_text().strip())
+        print(a[1], "is yours:", f.read_text().strip())
+    else:
+        if f.exists() and f.read_text().split()[0] != p: die(f"{a[1]} belongs to " + f.read_text().strip())
+        f.unlink(missing_ok=True); print(a[1], "is free")
+elif a[0] == "note" and len(a) > 2:
+    p = program(a[1]) if a[1] not in ("senior", "main") else a[1]; t = " ".join(" ".join(a[2:]).split())
+    with open(ROOT / "team/BOARD.md", "a") as h:
+        fcntl.flock(h, fcntl.LOCK_EX); h.write(f"- {time.strftime('%F %H:%M')} [{p}] {t}\n")
+    print("noted")
+else: die("unknown command\n" + __doc__)

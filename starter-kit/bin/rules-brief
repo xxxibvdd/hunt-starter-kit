@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""Usage: bin/rules-brief SLUG [max_chars]   Prints a saved program (team/data/SLUG.json) for the supervisor's check. Offline."""
+import html, json, pathlib, re, sys
+p = json.load(open(pathlib.Path(__file__).resolve().parent.parent / "team/data" / (sys.argv[1] + ".json"))); n = int(sys.argv[2]) if len(sys.argv) > 2 else 7000
+c = lambda s: re.sub(r"\n{2,}", "\n", re.sub(r"[ \t]+", " ", html.unescape(re.sub(r"<[^>]+>", "", str(s or ""))))).strip()
+print("=" * 20, p.get("title"), "|", p.get("report_submission_cost"), "credits | reports", p.get("reports_count"), "| max", p.get("bounty_reward_max"), "| version", (p.get("last_update_at") or "")[:10])
+print("USER AGENT:", c(p.get("user_agent")) or "none", "| VPN:", p.get("vpn_active"))
+for s in p.get("scopes", []): print("  +", c(s["scope"])[:130], "|", s.get("asset_value"), "|", s.get("scope_type_name") or s.get("scope_type"))
+print("ACCOUNTS:", c(p.get("account_access"))[:900])
+for x in p.get("out_of_scope") or []: print("  -", c(x)[:230])
+print("RULES:", c(p.get("rules"))[:n])
+print("NOT QUALIFYING:", " | ".join(c(x)[:110] for x in p.get("non_qualifying_vulnerability") or [])[:2600])

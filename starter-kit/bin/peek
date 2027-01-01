@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""Usage: HUNT_PROGRAM=name bin/peek URL [URL ...]   Opens each address once through bin/req and prints status, redirect, title and size. Saves pages in targets/<name>/js/peek/."""
+import os, pathlib, re, subprocess, sys
+R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / "bin")); import scope
+d = R / "targets" / scope.active() / "js" / "peek"; d.mkdir(parents=True, exist_ok=True)
+for u in sys.argv[1:]:
+    u = u if "://" in u else "https://" + u
+    r = subprocess.run([str(R / "bin/req"), u, "-i", "--compressed"], capture_output=True); t = r.stdout.decode(errors="replace"); e = r.stderr.decode(errors="replace").strip().split("\n")[-1]
+    (d / (re.sub(r"[^a-z0-9.]+", "_", u.split("://")[1].lower())[:90] + ".txt")).write_text(t)
+    h, _, b = t.replace("\r", "").partition("\n\n"); g = lambda k: (re.search(rf"(?im)^{k}: *(.*)$", h) or ["", ""])[1]
+    title = re.search(r"(?is)<title[^>]*>(.*?)</title>", b); loc = g("location").split("?")[0]
+    print(f"{e.replace('req-status:', ''):>4} {u.split('://')[1][:52]:<52} {('-> ' + loc[:80]) if loc else ''} {re.sub(chr(10), ' ', title[1]).strip()[:60] if title else ''} [{g('server')[:18]}] {len(b)}b", flush=True)
+    if "stopp" in e or "limit" in e: break

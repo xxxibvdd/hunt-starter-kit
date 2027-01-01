@@ -1,0 +1,13 @@
+# Your hunting data never belongs in a repository
+targets/*
+!targets/example/
+!targets/.active
+chrome/*
+!chrome/.gitkeep
+.burp-ca.pem
+team/data/*
+team/locks/*
+team/reviews/*
+!team/*/.gitkeep
+__pycache__/
+.DS_Store

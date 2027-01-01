@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Usage: bin/cspt DIR [max_per_file]   Offline. Client-side path traversal: finds requests whose PATH contains a variable, close to a place that reads the address bar.
+Writing requests (POST, PUT, PATCH, DELETE) are listed first. A hit is only a hint: check that the value is not encoded, that the router decodes it, and that the request is automatic."""
+import pathlib, re, sys
+D = pathlib.Path(sys.argv[1]); N = int(sys.argv[2]) if len(sys.argv) > 2 else 4
+SRC = re.compile(r"searchParams\.get\(|URLSearchParams\(|location\.(?:search|hash|pathname)|useSearchParams\)?\(|useParams\)?\(|useSearch\)?\(|useRouteMatch|match\.params|\$route\.(?:params|query)|route\.(?:params|query)|currentRoute|queryParamMap|paramMap|queryParams|snapshot\.params|\.query\.[a-zA-Z_]+|\.search\?\.|stateParams|getQueryParam")
+# a string with a path that is followed by a variable, no encodeURIComponent directly before it
+PATH = re.compile(r"`[^`\s]{0,80}/[^`\s]{0,120}\$\{(?!encodeURI)[^}]{1,60}\}[^`]{0,100}`|[\"'][^\"'\s]{0,60}/[\w./-]{1,80}/[\"']\s*(?:\+|\.concat\()\s*(?!encodeURI)[\w$.]{1,40}")
+WRITE = re.compile(r"\.(?:post|put|patch|delete)\b|method:\s*[\"'`](?:POST|PUT|PATCH|DELETE)|[\"'](?:POST|PUT|PATCH|DELETE)[\"']", re.I)
+REQ = re.compile(r"\.(?:get|post|put|patch|delete|request|fetch|ajax)\(|\bfetch\(|axios|useQuery|method:|\burl:|\$http", re.I)
+LINK = re.compile(r"/(?:verif|confirm|accept|activat|invit|join|unsubscrib|opt-?out|opt-?in|optin|claim|redeem|token|code|reset|approve|reject|decline|share|link|callback|register|validate|sign)[\w-]*/?[^`]{0,40}(?:\$\{|[\"']\s*(?:\+|\.concat))", re.I)
+BAD = re.compile(r"\.(?:svg|png|jpg|css|js|woff2?|json)\b|^[`\"']\w+/\$|className|translate|i18n|locale")
+rows = []
+for f in sorted(p for p in D.rglob("*") if p.is_file() and p.suffix in (".js", ".mjs", ".ts", ".tsx", ".vue") and p.stat().st_size < 30e6):
+    s = f.read_text(errors="replace"); src = [m.start() for m in SRC.finditer(s)]; last = -999
+    import bisect
+    for m in PATH.finditer(s):
+        if m.start() - last < 60 or BAD.search(m[0]): continue
+        around = s[max(0, m.start() - 160):m.end() + 160]
+        if not REQ.search(around): continue
+        i = bisect.bisect(src, m.start()); near = [q for q in src[max(0, i - 1):i + 1] if abs(q - m.start()) < 2500]
+        q = min(near, key=lambda q: abs(q - m.start())) if near else None
+        one = LINK.search(m[0])   # one-time link actions: the value usually comes from the address, often through a router far away
+        if q is None and not one: continue
+        last = m.start(); d = abs(q - m.start()) if near else 9999
+        rows.append((0 if one else 1 if WRITE.search(around) else 2, d, f, m, s[q:q + 60] if near else "(not close, follow the variable by hand)", around))
+rows.sort(key=lambda r: r[:2]); seen = {}; print(len(rows), "hints")
+for w, d, f, m, src, around in rows:
+    k = m[0][:70]
+    if k in seen or sum(v == f for v in seen.values()) >= N: continue
+    seen[k] = f; print(("LINK  " if w == 0 else "WRITE " if w == 1 else "read  ") + f"{f.relative_to(D)}@{m.start()} {d}  {m[0][:150]}\n        from: {src!r}")

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Usage: bin/new-target YWH-SLUG SHORT-NAME [--from FILE]
+Creates targets/SHORT-NAME/ from the program's YesWeHack page. Contacts api.yeswehack.com only, never the target.
+Afterwards a person or agent must read RULES.md in full and complete out-of-scope.txt by hand."""
+import html, json, pathlib, re, sys, urllib.request
+ROOT = pathlib.Path(__file__).resolve().parent.parent; a = sys.argv[1:]
+if len(a) < 2 or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", a[1]): sys.exit(__doc__)
+slug, name = a[0], a[1]; d = ROOT / "targets" / name
+if d.exists(): sys.exit(f"targets/{name} already exists")
+raw = open(a[a.index("--from") + 1]).read() if "--from" in a else urllib.request.urlopen(urllib.request.Request("https://api.yeswehack.com/programs/" + urllib.request.quote(slug), headers={"User-Agent": "ywh-program-reader"}), timeout=30).read().decode()
+p = json.loads(raw); c = lambda s: html.unescape(re.sub(r"<[^>]+>", "", str(s or ""))).strip(); rules = c(p.get("rules")); L = lambda k: "".join("- " + c(x) + "\n" for x in p.get(k) or [])
+duty = [re.sub(r"\s+", " ", x).strip(" -*#") for x in rules.splitlines() if re.search(r"(?i)immediat|imm[ée]diat|within \d+ ?h|\b(24|48|72) ?h|confirm|authori[sz]|autoris|vid[ée]o|prior (?:approval|consent|permission)|attendre|\bwait\b|do not (?:continue|proceed)|stop test|before (?:testing|continuing)", x)]
+web = [(s["scope"].strip(), s.get("asset_value")) for s in p.get("scopes", []) if not re.search(r"play\.google|apps\.apple|github\.com", s["scope"])]; apps = [s["scope"].strip() for s in p.get("scopes", []) if re.search(r"play\.google|apps\.apple|github\.com", s["scope"])]
+d.mkdir(parents=True); [(d / x).mkdir() for x in ("js", "evidence", "secrets")]; (d / "secrets").chmod(0o700)
+(d / "RULES.md").write_text(f"# {p.get('title')} rules, copied from YesWeHack ({p.get('last_update_at')})\n\n# READ FIRST: duties found by keyword, check the full text below too\n" + ("".join(f"- {x}\n" for x in duty) or "- none found by keyword\n") + "\n## Out of scope\n" + L("out_of_scope") + "\n## Qualifying\n" + L("qualifying_vulnerability") + "\n## Not qualifying\n" + L("non_qualifying_vulnerability") + "\n## Accounts\n" + c(p.get("account_access")) + "\n\n## Full rules\n" + rules + "\n")
+host = lambda x: re.sub(r"^[a-z]+://", "", x.strip().lower()).split()[0].rstrip("/") if x.strip() else ""
+def expand(h):  # "www.site.(fr|de)" -> two lines; the guard does not read brackets
+    m = re.search(r"\(([^()]*\|[^()]*)\)+", h)
+    return [h] if not m else [y for alt in m.group(1).split("|") for y in expand(h[:m.start()] + alt + h[m.end():])]
+(d / "scope.txt").write_text(f"# From YesWeHack, version {p.get('last_update_at')}\n" + "".join(f"{h}  # {v}\n" for x, v in web for h in expand(re.sub(r"^\*\.\s+", "*.", x.strip().lower()) if x.strip().startswith("*.") else host(x)) if re.search(r"[a-z0-9*-]+\.[a-z]{2,}", h)))
+inscope = {host(x).split("/")[0] for x, _ in web}; found = {}
+for x in p.get("out_of_scope") or []:
+    for m in re.findall(r"(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s,)]*)?", c(x), re.I): found.setdefault(m.lower().split("?")[0], c(x))  # the guard compares paths without the query
+# A host that is also in scope is only mentioned in a sentence ("widgets on app.example.com"), so a person must decide.
+rows = [f"# CHECK BY HAND, this host is also in scope: {m}  ({re.sub(chr(10), ' ', t)[:160]})" if "/" not in m and m in inscope else m for m, t in sorted(found.items())]
+(d / "out-of-scope.txt").write_text("# INCOMPLETE until a person or agent has checked it against RULES.md\n" + "".join(r + "\n" for r in rows))
+ua = html.unescape(str(p.get("user_agent") or "")).strip(); (d / "program.json").write_text(json.dumps({"name": name, "slug": slug, "user_agent": ua or "YesWeHack-BugBounty", "user_agent_rule": ua, "delay_seconds": 2, "credits_per_report": p.get("report_submission_cost"), "max": p.get("bounty_reward_max"), "program_version": p.get("last_update_at")}, indent=1))
+(d / "leads.md").write_text(f"# Leads: {name} (status: open / testing / killed / confirmed)\n"); (d / "journal.md").write_text(f"# Journal: {name}\n"); (d / "HOLD").write_text("new target: the supervisor removes this file after the rules and out-of-scope list have been checked\n")
+print(f"targets/{name}: {len(web)} web scopes, {len(apps)} apps, {len(duty)} duty lines, user agent rule: {ua or 'none'}. ON HOLD until checked.")

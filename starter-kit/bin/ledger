@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Summary and check of team/LEDGER.md.
+Usage: bin/ledger [open]
+       bin/ledger new "lead text" "STATUS text" "next step"   adds a line and prints its new number (safe with several sessions)"""
+import re, sys, collections, pathlib, fcntl
+if len(sys.argv) > 1 and sys.argv[1] == "new":
+    v = [" ".join(x.replace("|", "/").split()) for x in sys.argv[2:]]
+    if len(v) != 3 or not all(v): sys.exit(__doc__)
+    with open(pathlib.Path(__file__).resolve().parent.parent / "team/LEDGER.md", "r+") as h:
+        fcntl.flock(h, fcntl.LOCK_EX); t = h.read()
+        n = max(int(x) for x in re.findall(r"(?m)^\|\s*L(\d+)", t)) + 1
+        last = list(re.finditer(r"(?m)^\|\s*L\d+.*$", t))[-1].end()
+        t = t[:last] + f"\n| L{n} | {v[0]} | {v[1]} | {v[2]} |" + t[last:]
+        h.seek(0); h.write(t); h.truncate()
+    print(f"L{n}")
+    # warn when an older lead looks alike
+    words = lambda s: {w for w in re.findall(r"[a-z][a-z0-9_.-]{3,}", s.lower())}
+    old = [(m.group(1), m.group(0)) for m in re.finditer(r"(?m)^\|\s*(L\d+).*$", t[:last])]
+    df = collections.Counter(w for _, l in old for w in words(l.split("|")[2]))
+    mine = words(v[0])
+    score = sorted(((sum(1 / df[w] for w in mine & words(l.split("|")[2]) if df[w]), sum(1 for w in mine & words(l.split("|")[2])), i, l.split("|")[2].strip()[:150]) for i, l in old), reverse=True)[:4]
+    print("LOOK FIRST, older leads with the same rare words (same cause = no new number, tell main):", file=sys.stderr)
+    for s, k, i, l in score: print(f"  {i} ({k} words): {l}", file=sys.stderr)
+    sys.exit()
+OK = ["SUSPECTED", "AGENT-CLAIM", "CONFIRMED", "TESTED-CLEAN", "KILLED-FP", "KILLED", "SUBMITTED"]
+rows = [[c.strip() for c in l.split("|")] for l in (pathlib.Path(__file__).resolve().parent.parent / "team/LEDGER.md").read_text().splitlines() if re.match(r"\|\s*L\d+", l)]
+count, bad, due, seen = collections.Counter(), [], [], set()
+for r in rows:
+    i, lead, st, nxt = r[1], r[2], r[3], (r[4] if len(r) > 4 else "")
+    if i in seen: bad.append(f"{i}: id used twice")
+    seen.add(i)
+    hits = sorted((st.find(k), k) for k in OK if k in st)
+    k = hits[0][1] if hits else None
+    if not k: bad.append(f"{i}: no known status: {st[:60]}")
+    if k == "KILLED": k = "KILLED-FP"
+    count[k or "?"] += 1
+    closed = k in ("TESTED-CLEAN", "KILLED-FP") or re.search(r"DUPLICATE|closed", st)
+    if k == "CONFIRMED" and not re.search(r"PARKED|not sent|BLOCKED|WAIT", st + nxt, re.I) and "report by" not in nxt: bad.append(f"{i}: CONFIRMED without a next step: write 'waits for ...', PARKED/BLOCKED with the reason, or 'report by' if the program sets a limit")
+    if "report by" in nxt: due.append(f"{i}: {re.search(r'report by [0-9: -]+', nxt).group(0)}  {lead[:70]}")
+    if len(sys.argv) > 1 and not closed: print(f"{i:4} {k or '?':12} {lead[:95]}")
+print(len(rows), "leads:", ", ".join(f"{k} {v}" for k, v in count.most_common()))
+for d in due: print("DUE ", d)
+for b in bad: print("FIX ", b)
