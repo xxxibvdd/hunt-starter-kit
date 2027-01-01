@@ -3,10 +3,10 @@
 Our bug hunting workspace for YesWeHack, without any of our findings, targets or accounts. Use it only on programs you are allowed to test, with your own accounts.
 
 ## You need
-- macOS with Google Chrome (the window script uses `open`; the rest is untested on Linux)
+- Linux, best Kali, as a normal user with a desktop. A Windows computer beside it is useful for Windows apps
 - Claude Code, signed in to your own account
-- Python 3.10 or newer, Node 22 or newer, `curl`, `jq`
-- Optional: Burp Suite (listening on 127.0.0.1:8080), `adb`, `jadx`, `apktool`
+- Python 3.10 or newer, Node 22 or newer, `curl`, Chrome or Chromium
+- Optional: Burp Suite (listening on 127.0.0.1:8080, or set `HUNT_BURP=host:port`), `adb`, `jadx`, `apktool`
 
 ## Set up
 1. Put this folder where you want to work and open a terminal in it.

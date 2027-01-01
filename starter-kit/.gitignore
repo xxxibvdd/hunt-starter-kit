@@ -11,3 +11,5 @@ team/reviews/*
 !team/*/.gitkeep
 __pycache__/
 .DS_Store
+*.oslock
+.req_state

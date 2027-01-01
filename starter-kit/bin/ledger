@@ -2,12 +2,14 @@
 """Summary and check of team/LEDGER.md.
 Usage: bin/ledger [open]
        bin/ledger new "lead text" "STATUS text" "next step"   adds a line and prints its new number (safe with several sessions)"""
-import re, sys, collections, pathlib, fcntl
+import re, sys, collections, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import oslock
 if len(sys.argv) > 1 and sys.argv[1] == "new":
     v = [" ".join(x.replace("|", "/").split()) for x in sys.argv[2:]]
     if len(v) != 3 or not all(v): sys.exit(__doc__)
-    with open(pathlib.Path(__file__).resolve().parent.parent / "team/LEDGER.md", "r+") as h:
-        fcntl.flock(h, fcntl.LOCK_EX); t = h.read()
+    L = pathlib.Path(__file__).resolve().parent.parent / "team/LEDGER.md"
+    with oslock.lock(L), open(L, "r+") as h:
+        t = h.read()
         n = max(int(x) for x in re.findall(r"(?m)^\|\s*L(\d+)", t)) + 1
         last = list(re.finditer(r"(?m)^\|\s*L\d+.*$", t))[-1].end()
         t = t[:last] + f"\n| L{n} | {v[0]} | {v[1]} | {v[2]} |" + t[last:]

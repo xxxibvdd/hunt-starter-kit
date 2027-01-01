@@ -31,6 +31,22 @@ Before each delete, look at what the object is. An ID in a list may belong to th
 - Own extra browser: choose a free port, and after the start check at `/json/version` that it is yours.
 - Do not touch the user's own tabs. Close tabs you opened when you are finished.
 
+## Kali and Windows
+- Kali does the work: Claude, `bin/`, Burp and the test windows A, B and C. Keep the project in the Linux home folder, not under `/mnt/c`: secret files need Linux file rights.
+- Windows is for testing Windows programs, in a virtual machine and not on the user's own workstation.
+- Kali brings many scanners and password tools. Here they stay unused. The guard refuses the common ones, and the rule also covers those it does not know.
+- Work as a normal user, not as root.
+- Evidence from a Windows test machine starts with these lines in PowerShell:
+  ```
+  Get-Date
+  (Get-CimInstance Win32_OperatingSystem).Version
+  (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+  (Get-Item "C:\path\to\program.exe").VersionInfo.FileVersion
+  Get-FileHash "C:\path\to\installer.exe"
+  whoami
+  ```
+- Copy evidence to Kali with a shared folder or `scp`, into `targets/<p>/evidence/`, and compare the checksum after the copy.
+
 ## Virtual machines
 - Keep one clean base machine and copy it for each product. Never install two products together.
 - One machine at a time. Reserve it: `bin/hunt lock desk <program> && <start>`, so that a refused lock also stops the start.

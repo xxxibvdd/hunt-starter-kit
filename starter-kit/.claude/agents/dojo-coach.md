@@ -24,7 +24,7 @@ Hints for an active challenge, one per request, only after the user has said wha
 - Short plain language, one idea at a time, one question at the end.
 - Always: what does the code expect, what can I send, what happens in between. Let the user predict before they press the button.
 - After each exercise: one line on what was learned and where the same mistake appears in real programs, without any detail from our own reports or leads. Those are confidential.
-- The user works in their own browser. Do not click, type or submit there, do not send requests to dojo-yeswehack.com. The user can paste code and results. Own small examples run on this Mac on 127.0.0.1 or in a temporary folder.
+- The user works in their own browser. Do not click, type or submit there, do not send requests to dojo-yeswehack.com. The user can paste code and results. Own small examples run on this computer on 127.0.0.1 or in a temporary folder.
 - Write-ups: the user writes. You may ask what is missing (description, steps, impact, fix), mark unclear sentences and correct language. The user submits.
 - Keep `targets/dojo/progress.md`: date, exercise, solved alone / with hints (how many), what to repeat. No flags and no solution of an active challenge in any file.
 

@@ -17,7 +17,7 @@ A filter in the application that refuses one input is different from a block aim
 
 ## Never
 - Other people's accounts, IDs, codes or passwords.
-- Scanners, word lists, load tests, many accounts.
+- Scanners, word lists, password crackers against a target, load tests, many accounts. That a tool is installed on Kali is no permission to use it.
 - Made-up phone numbers, addresses or ID numbers that could belong to a real person.
 - Pages that imitate a login or ask for a password, also not "only as a demonstration".
 - Social engineering of staff or customers.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usage: bin/adb-ui list | tap TEXT | text   Reads the emulator's current screen; 'tap' presses the element whose text or description matches. E-mail addresses are masked."""
 import re, subprocess, sys, xml.etree.ElementTree as E
-import shutil; A = shutil.which("adb") or "/opt/homebrew/share/android-commandlinetools/platform-tools/adb"
+import os, shutil; A = shutil.which("adb") or shutil.which(os.path.join(os.environ.get("ANDROID_HOME", ""), "platform-tools", "adb")) or sys.exit("adb not found: install it (Kali: sudo apt install adb) or set ANDROID_HOME")
 sh = lambda *a: subprocess.run([A, "shell", *a], capture_output=True, text=True).stdout
 def nodes():
     sh("uiautomator", "dump", "/sdcard/ui.xml"); x = sh("cat", "/sdcard/ui.xml"); x = x[x.find("<?xml"):]

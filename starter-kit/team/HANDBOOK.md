@@ -6,7 +6,7 @@ Read this once at the start, after CLAUDE.md. Details per target: `targets/<p>/`
 - Signs in, types passwords and codes, submits reports. Never ask for a password in chat.
 
 ## This computer
-- TODO: memory, free disk, test machines, things that must not be touched.
+- TODO: which machine does what (Kali, Windows, virtual machines), memory, free disk, things that must not be touched.
 - Browser windows, virtual machines and the emulator are heavy: one session at a time, with `bin/hunt lock desk <program>` and `bin/hunt unlock desk <program>`.
 - Test windows use the local ports 9301 (A), 9302 (B) and 9303 (C). Check who is signed in before a test.
 - Use `python3 -I` on downloaded files. Look before deleting anything you did not make.

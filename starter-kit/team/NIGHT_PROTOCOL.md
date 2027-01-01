@@ -10,7 +10,7 @@ Starts when the user says they go to sleep or writes "night protocol". Ends when
 Reports, comments and mails; new accounts, sign-ins, passwords, codes, captchas; accepting terms; money and ID data; security settings; anything a program forbids or wants to confirm first. Never loosen permission settings to make a night easier.
 
 ## Before the user goes
-- Computer on power, lid open, sleep off. Below 10 percent battery everything pauses.
+- Computer on power, sleep off. Kali: `systemd-inhibit --what=idle:sleep sleep infinity` in its own terminal. If Kali runs inside Windows, Windows must not sleep either. On battery everything pauses below 10 percent.
 - Test windows signed in, if tests with accounts are planned.
 - Ask once for everything that is needed, in one short list.
 

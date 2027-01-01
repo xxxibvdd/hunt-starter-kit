@@ -1,14 +1,37 @@
-#!/bin/sh
-# Usage: bin/browsers [url] ["A B C"]
-# Opens separate Chrome windows for the test accounts with the program User-Agent set for every request.
-# Local debugging ports (127.0.0.1 only) let Claude drive them; quit these windows when not hunting.
-cd "$(dirname "$0")/.." || exit 1
-P=${HUNT_PROGRAM:-$(cat targets/.active)}; L=team/locks/browser.lock   # reserve with: bin/hunt lock browser PROGRAM
-if [ -f "$L" ] && [ "$(cut -d" " -f1 "$L")" != "$P" ]; then echo "browsers: the browser windows are taken: $(cat "$L")" >&2; exit 2; fi
-UA=$(jq -r .user_agent "targets/${HUNT_PROGRAM:-$(cat targets/.active)}/program.json")
-URL=${1:-about:blank}
-WHO=${2:-A B}
-for w in $WHO; do case $w in A) set -- A 9301;; B) set -- B 9302;; C) set -- C 9303;; *) continue;; esac
-  open -na "Google Chrome" --args --user-data-dir="$PWD/chrome/$1" --user-agent="$UA" \
-    --remote-debugging-port="$2" --remote-debugging-address=127.0.0.1 --no-first-run --no-default-browser-check "$URL"
-done
+#!/usr/bin/env python3
+"""Usage: bin/browsers [url] ["A B C"]
+Opens separate Chrome or Chromium windows for the test accounts, with the program's User-Agent set for every request.
+Local debugging ports (127.0.0.1 only) let Claude drive them: A 9301, B 9302, C 9303. Close these windows when not hunting.
+Finds the browser by itself; set HUNT_CHROME to the full path if it does not."""
+import json, os, pathlib, shutil, subprocess, sys, time, urllib.request
+ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT / "bin")); import scope
+PORTS = {"A": 9301, "B": 9302, "C": 9303}
+def die(m): print("browsers: " + m, file=sys.stderr); sys.exit(2)
+if sys.argv[1:2] in (["-h"], ["--help"]): sys.exit(__doc__)
+def browser():
+    for n in (os.environ.get("HUNT_CHROME"), "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"):
+        if n and shutil.which(n): return shutil.which(n)
+    places = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+    places += [os.path.join(os.environ[v], r"Google\Chrome\Application\chrome.exe") for v in ("ProgramFiles", "ProgramFiles(x86)", "LocalAppData") if v in os.environ]
+    return next((p for p in places if os.path.isfile(p)), None) or die("no Chrome or Chromium found; install one (Kali: sudo apt install chromium) or set HUNT_CHROME")
+def agent(port):
+    try: return json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1)).get("User-Agent", "")
+    except OSError: return None
+if hasattr(os, "geteuid") and os.geteuid() == 0: die("do not run this as root: Chrome refuses it, and a hunting browser needs its protection. Use your normal user")
+p = scope.active(); lock = ROOT / "team/locks/browser.lock"   # reserve with: bin/hunt lock browser PROGRAM
+if lock.exists() and lock.read_text().split()[0] != p: die("the browser windows are taken: " + lock.read_text().strip())
+ua = json.loads((ROOT / "targets" / p / "program.json").read_text())["user_agent"]
+url = sys.argv[1] if len(sys.argv) > 1 else "about:blank"; who = (sys.argv[2] if len(sys.argv) > 2 else "A B").split(); exe = browser(); bad = 0
+for w in who:
+    if w not in PORTS: die(f"unknown window {w!r}, use A, B or C")
+    old = agent(PORTS[w])
+    if old is not None and old != ua: die(f"port {PORTS[w]} is used by a browser with another User-Agent. Close it first")
+    extra = {"creationflags": 0x208} if os.name == "nt" else {"start_new_session": True}   # the window stays open when this command ends
+    subprocess.Popen([exe, f"--user-data-dir={ROOT / 'chrome' / w}", f"--user-agent={ua}", f"--remote-debugging-port={PORTS[w]}", "--remote-debugging-address=127.0.0.1",
+                      "--no-first-run", "--no-default-browser-check", *os.environ.get("HUNT_CHROME_ARGS", "").split(), url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
+for w in who:
+    for _ in range(40):
+        if agent(PORTS[w]) == ua: print(f"{w} is open on port {PORTS[w]}, User-Agent: {ua}"); break
+        time.sleep(0.5)
+    else: bad = 1; print(f"{w} did not open. Is there a screen? (WSL: see the guide)", file=sys.stderr)
+sys.exit(bad)

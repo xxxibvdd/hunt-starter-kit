@@ -2,14 +2,14 @@
 """Only way to send a scripted request to a target.
 Usage: bin/req URL [curl options]
 Checks scope at run time (so loops are covered), sets the program User-Agent, spaces requests,
-never follows redirects, goes through Burp when it listens on 8080, and stops for an hour after a 429 or six 403/503 in a row.
+never follows redirects, goes through Burp when it listens on 127.0.0.1:8080 (other place: HUNT_BURP=host:port), and stops for an hour after a 429 or six 403/503 in a row.
 Daily limit per program: daily_limit in program.json, 400 by default."""
-import fcntl, json, pathlib, subprocess, sys, time
+import json, os, pathlib, subprocess, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import scope
+import oslock, scope
 TAKES_VALUE = {"-H", "-X", "-d", "--data-raw", "--data-binary", "--data-urlencode", "--json", "--form-string", "-F", "-o", "-D", "-b", "-c"}
 FLAGS = {"-i", "-I", "-s", "--compressed"}   # everything else is refused, including bundled flags
-BURP, CA = "127.0.0.1:8080", pathlib.Path(__file__).resolve().parent.parent / ".burp-ca.pem"
+BURP, CA = os.environ.get("HUNT_BURP", "127.0.0.1:8080"), pathlib.Path(__file__).resolve().parent.parent / ".burp-ca.pem"
 def burp():
     """Proxy options when Burp really listens on BURP, else nothing. TLS is checked against Burp's own CA."""
     import socket, ssl, urllib.request
@@ -21,7 +21,7 @@ def burp():
         if b"PortSwigger" not in der: raise ValueError("not Burp")
         CA.write_text(ssl.DER_cert_to_PEM_cert(der))
     except Exception as e:
-        print(f"req: port 8080 is open but is not Burp ({e}); sending directly", file=sys.stderr); return []
+        print(f"req: {BURP} is open but is not Burp ({e}); sending directly", file=sys.stderr); return []
     return ["-x", "http://" + BURP, "--cacert", str(CA)]
 def die(m, c=2):
     print("req: " + m, file=sys.stderr); sys.exit(c)
@@ -44,12 +44,12 @@ if not ok: die("BLOCKED: " + why)
 d = scope.ROOT / "targets" / scope.active()
 cfg = json.loads((d / "program.json").read_text())
 state = d / ".req_state"
-with open(state, "a+") as f:
-    fcntl.flock(f, fcntl.LOCK_EX); f.seek(0)
+with oslock.lock(state), open(state, "a+") as f:
+    f.seek(0)
     s = json.loads(f.read() or "{}")
     now = time.time()
     if s.get("stop_until", 0) > now: die(f"stopped after a 429 or repeated blocks; wait {int(s['stop_until']-now)}s", 3)
-    day = time.strftime("%F"); used = s.get("used", 0) if s.get("day") == day else 0
+    day = time.strftime("%Y-%m-%d"); used = s.get("used", 0) if s.get("day") == day else 0
     if used >= cfg.get("daily_limit", 400): die(f"daily limit of {cfg.get('daily_limit', 400)} requests reached; ask the supervisor", 3)
     time.sleep(max(0, s.get("last", 0) + cfg["delay_seconds"] - now))
     r = subprocess.run(["curl", "-q", "-sS", "-m", "30", "-g", "--proto", "=http,https", "-A", cfg["user_agent"],
@@ -64,5 +64,5 @@ with open(state, "a+") as f:
         s["stop_until"], s["refused"] = time.time() + 3600, 0; print("req: 6 refusals in a row, stopping for 1 hour. Tell the supervisor.", file=sys.stderr)
     f.seek(0); f.truncate(); f.write(json.dumps(s))
 with open(d / "requests.log", "a") as log:   # no query string: it may hold secrets
-    log.write(time.strftime("%F %T ") + url.split("?")[0] + " " + err.strip().split("req-status:")[-1] + "\n")
+    log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + url.split("?")[0] + " " + err.strip().split("req-status:")[-1] + "\n")
 sys.exit(r.returncode)

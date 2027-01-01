@@ -9,8 +9,8 @@ except Exception as e:
     print(f"scope-guard: cannot check command ({e})", file=sys.stderr); sys.exit(2)
 def block(m): print("scope-guard BLOCKED: " + m, file=sys.stderr); sys.exit(2)
 W = r"(?:^|[\s;&|(`/])"
-bad = re.search(W + r"(nuclei|ffuf|sqlmap|nmap|masscan|naabu|feroxbuster|gobuster|dirb|dirsearch|wfuzz|nikto|hydra|dalfox|katana|amass|arjun|slowloris|wrk|ab|hey)(?=\s|$)", cmd)
-if bad: block(f"{bad[1]}: scanners and load tools are banned by the program")
+bad = re.search(W + r"(nuclei|ffuf|sqlmap|nmap|masscan|naabu|feroxbuster|gobuster|dirb|dirsearch|wfuzz|nikto|hydra|dalfox|katana|amass|arjun|slowloris|wrk|ab|hey|wpscan|whatweb|wapiti|skipfish|commix|xsser|medusa|ncrack|patator|zaproxy|hping3|sslscan|testssl)(?=\s|$)", cmd)
+if bad: block(f"{bad[1]}: scanners and load tools are not used here; most programs ban them")
 for part in re.split(r"[;&|\n]+", cmd):
     if re.search(W + r"(curl|wget|http|https|httpx|xh)\s", part):
         urls = re.findall(r"https?://[^\s\"'<>)]+", part)

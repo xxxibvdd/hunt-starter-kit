@@ -27,41 +27,79 @@ This repository is public. There are no findings, targets or accounts of ours in
 
 | Thing | Note |
 | --- | --- |
-| A Mac with Google Chrome | We only use it on a Mac. On Linux `bin/browsers` does not work, the rest is untested |
+| Kali Linux with a desktop | The main machine. Its own computer, a virtual machine, or WSL 2 on Windows |
+| A Windows computer | For Windows programs under test, best inside a virtual machine |
 | Claude Code and your own Claude plan | Several sessions at once use a lot of a plan. Start with one |
-| Python 3.10+, Node 22+, `curl`, `jq` | `brew install python node jq` |
 | A YesWeHack account | Reports cost credits, so read the cost before you choose a program |
 | Two mail addresses for test accounts | Call them A and B. Many programs ask for your YesWeHack alias address |
-| Optional: Burp Suite | If it listens on 127.0.0.1:8080, `bin/req` uses it by itself |
-| Optional: `adb`, `jadx`, `apktool` | For Android apps |
+
+**Which machine does what**
+
+| Kali | Windows |
+| --- | --- |
+| Claude Code, the project folder, `bin/` | Windows programs under test, in a virtual machine |
+| Burp Suite | Evidence from those tests: pictures, versions, checksums |
+| Chrome or Chromium windows for test accounts A, B, C | Your own browser for YesWeHack, mail and sending reports |
+| Reading Android apps with `jadx` and `apktool` | Android emulator, if Kali is a virtual machine |
+
+We ran the tools on Kali Rolling (Python 3.14, Node 24, Chromium 156). They also run on a Mac. On plain Windows, without Kali, they are untested.
 
 ## 2. Set up, about one hour
 
-1. Copy the kit to its own folder, so that nothing you find can be pushed to this repository:
+### Kali
+1. If you want Kali inside Windows, install it from PowerShell, then restart:
+   ```powershell
+   wsl --install --distribution kali-linux
+   ```
+   Windows 11 shows the windows of Linux programs by itself. If none appear, use [Win-KeX](https://www.kali.org/docs/wsl/win-kex/). A virtual machine or a separate computer works the same from step 2 on.
+2. In Kali, as your normal user and not as root:
+   ```sh
+   sudo apt update
+   sudo apt install -y git curl python3 nodejs chromium burpsuite
+   python3 --version
+   node --version
+   ```
+   Python must be 3.10 or newer, Node 22 or newer. For Android apps also install `adb jadx apktool`.
+3. Install Claude Code ([official page](https://code.claude.com/docs/en/setup)):
+   ```sh
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+4. Copy the kit to its own folder, so that nothing you find can be pushed to this repository:
    ```sh
    git clone https://github.com/xxxibvdd/hunt-starter-kit.git
    cp -R hunt-starter-kit/starter-kit ~/hunt
    cd ~/hunt
    ```
-2. Look through the files before you run them, above all `bin/req`, `bin/scope.py` and `.claude/settings.json`. They are short.
-3. Start Claude in the folder with `claude`, and accept the folder when it asks. Claude now reads `CLAUDE.md`, and the scope guard checks every shell command.
-4. Install YesWeHack's own plugin. Type these two lines inside Claude:
+   With WSL, keep it in the Linux home folder. Under `/mnt/c` the file rights that protect your session tokens do not work.
+5. Look through the files before you run them, above all `bin/req`, `bin/scope.py` and `.claude/settings.json`. They are short.
+6. Start Claude in the folder with `claude`, and accept the folder when it asks. Claude now reads `CLAUDE.md`, and the scope guard checks every shell command.
+7. Install YesWeHack's own plugin. Type these two lines inside Claude:
    ```
    /plugin marketplace add yeswehack/claude-kit
    /plugin install ywh@yeswehack
    ```
-5. Install the hunting skill:
+8. Install the hunting skill:
    ```sh
    git clone https://github.com/sanjarbiy/bugbountyrules ~/.claude/skills/bugbountyrules
    ```
    It is written in a very pushy style ("never stop, never ask"). Our `CLAUDE.md` and `checklists/42-rules.md` set the limits, and they come first.
-6. Fill in the TODO lines in `CLAUDE.md` and `team/HANDBOOK.md`. Never write a password there.
-7. Test the guard:
-   ```sh
-   bin/req https://example.com/
-   ```
-   The answer must contain `BLOCKED`. If a page comes back instead, stop and find out why.
+9. Fill in the TODO lines in `CLAUDE.md` and `team/HANDBOOK.md`. Never write a password there.
+10. Test the guard:
+    ```sh
+    bin/req https://example.com/
+    ```
+    The answer must contain `BLOCKED`. If a page comes back instead, stop and find out why.
 
+### Burp
+Start Burp in Kali. If it listens on 127.0.0.1:8080, `bin/req` uses it by itself. If Burp runs on Windows, let it listen on an address that Kali can reach, and only inside your own network. Then start with `export HUNT_BURP=<address>:8080`.
+
+### Windows
+Install the programs you test in a virtual machine (Hyper-V, VirtualBox or VMware), not on your workstation. Keep one clean machine and copy it or use a snapshot for each product. [Testing](starter-kit/guides/03-testing.md) lists the commands for clean evidence.
+
+### Kali's own tools
+Kali brings `nmap`, `sqlmap`, `hydra` and many more. Most programs forbid automatic scanning, so the guard refuses the common ones. If one program really allows a tool, read the exact rule first, and decide that yourself.
+
+### Models
 The agents name the models Opus 5.6 and, for the Senior, Mythos 5.2. If your plan does not have one of them, change `model:` in `.claude/agents/program-hunter.md` and `senior-hunter.md`, and the model names in `bin/hunt`.
 
 ## 3. Choose a first program
@@ -98,7 +136,7 @@ Ask Claude to compare programs for you: see [the sentences below](#8-what-to-say
 
 ## 5. Your first hunt
 
-1. `bin/browsers` opens two Chrome windows, A and B. Sign in to your two test accounts yourself.
+1. `bin/browsers` opens two Chrome or Chromium windows, A and B. Sign in to your two test accounts yourself.
 2. Use the product like a normal customer for half an hour. Create things, share them, invite B, remove B again. You cannot find what is wrong before you know what is normal.
 3. Tell Claude what you did and let it list the requests behind it.
 4. Write down three ideas as leads, in `targets/shortname/leads.md`:
@@ -202,6 +240,10 @@ Begin with one session. When that feels easy:
 | `curl with no literal host` | The guard saw a direct request | Use `bin/req` |
 | `scanners and load tools are banned` | The guard saw a scanner | Leave it |
 | `bin/ab.mjs` cannot connect | The test window is closed | Run `bin/browsers` |
+| `no Chrome or Chromium found` | The browser is missing or has another name | `sudo apt install chromium`, or `export HUNT_CHROME=/full/path` |
+| `do not run this as root` | Chrome refuses root | Use your normal user |
+| A window `did not open` | There is no screen, often in WSL | Start the desktop (Win-KeX), then try again |
+| `bin/ab.mjs`: `WebSocket is not defined` | Node is too old | Install Node 22 or newer |
 | `bin/hunt` says a session was stopped earlier | It still knows its work | Reopen it with the command it prints |
 
 The guard checks shell commands. It does not see what happens in the browser windows or inside other scripts. There, you check the address yourself.

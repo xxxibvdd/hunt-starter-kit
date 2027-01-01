@@ -5,7 +5,7 @@ R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / "
 d = R / "targets" / scope.active() / "js" / "peek"; d.mkdir(parents=True, exist_ok=True)
 for u in sys.argv[1:]:
     u = u if "://" in u else "https://" + u
-    r = subprocess.run([str(R / "bin/req"), u, "-i", "--compressed"], capture_output=True); t = r.stdout.decode(errors="replace"); e = r.stderr.decode(errors="replace").strip().split("\n")[-1]
+    r = subprocess.run([sys.executable, str(R / "bin/req"), u, "-i", "--compressed"], capture_output=True); t = r.stdout.decode(errors="replace"); e = r.stderr.decode(errors="replace").strip().split("\n")[-1]
     (d / (re.sub(r"[^a-z0-9.]+", "_", u.split("://")[1].lower())[:90] + ".txt")).write_text(t)
     h, _, b = t.replace("\r", "").partition("\n\n"); g = lambda k: (re.search(rf"(?im)^{k}: *(.*)$", h) or ["", ""])[1]
     title = re.search(r"(?is)<title[^>]*>(.*?)</title>", b); loc = g("location").split("?")[0]

@@ -9,13 +9,14 @@
   bin/hunt lock|unlock browser PROGRAM  the same for the browser windows A, B, C
   bin/hunt note PROGRAM "text"        add one line to team/BOARD.md
 Add --dry to start or senior to only print the command. Talk to a session: `claude agents`, or `claude attach "HUNT PROGRAM"`."""
-import fcntl, json, pathlib, re, subprocess, sys, time
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+import json, pathlib, re, shutil, subprocess, sys, time
+ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT / 'bin')); import oslock
+CLAUDE = shutil.which('claude') or sys.exit('hunt: claude is not installed or not in PATH')
 MODEL = "claude-opus-5-6"   # the senior runs on Mythos, see below
 MAX = 6   # program sessions at once; set it to what your memory and your plan allow
 def die(m): print("hunt: " + m, file=sys.stderr); sys.exit(2)
 def sessions():
-    r = subprocess.run(["claude", "agents", "--json", "--all"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    r = subprocess.run([CLAUDE, "agents", "--json", "--all"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if r.returncode: die("cannot list sessions: " + r.stderr.strip()[:200])
     return [s for s in json.loads(r.stdout or "[]") if str(s.get("name", "")).startswith("HUNT ")]
 def live(s): return bool(s.get("pid"))
@@ -23,7 +24,7 @@ def launch(name, agent, model, prompt, dry):
     old = [s for s in sessions() if s["name"] == name]
     if any(live(s) for s in old): die(f'"{name}" is already running: claude attach "{name}"')
     if old: die(f'"{name}" was stopped earlier and still knows its work. Reopen it: claude attach {old[-1]["id"]}')
-    cmd = ["claude", "--bg", "--name", name, "--agent", agent, "--model", model, "--permission-mode", "auto", prompt]
+    cmd = [CLAUDE, "--bg", "--name", name, "--agent", agent, "--model", model, "--permission-mode", "auto", prompt]
     if dry: print(cmd); return
     r = subprocess.run(cmd, cwd=ROOT, text=True, stdin=subprocess.DEVNULL); sys.exit(r.returncode)
 def program(p):
@@ -46,16 +47,16 @@ elif a[0] == "senior":
 elif a[0] == "list":
     for s in sessions(): print(f'{s["name"]:22} {(s.get("status") or s.get("state") or "?") if live(s) else "stopped":10} id {s["id"]}')
     for f in sorted((ROOT / "team/locks").glob("*.lock")): print("LOCK", f.stem, "->", f.read_text().strip())
-    subprocess.run([str(ROOT / "bin/ledger")])
+    sys.stdout.flush(); subprocess.run([sys.executable, str(ROOT / "bin/ledger")])
 elif a[0] == "stop" and len(a) == 2:
     hit = [s for s in sessions() if s["name"] == f"HUNT {a[1]}" and live(s)]
     if not hit: die(f"no running session HUNT {a[1]}")
-    sys.exit(subprocess.run(["claude", "stop", hit[0]["id"]], stdin=subprocess.DEVNULL).returncode)
+    sys.exit(subprocess.run([CLAUDE, "stop", hit[0]["id"]], stdin=subprocess.DEVNULL).returncode)
 elif a[0] in ("lock", "unlock") and len(a) == 3 and a[1] in ("desk", "browser"):
     f = ROOT / f"team/locks/{a[1]}.lock"; p = program(a[2])
     if a[0] == "lock":
         try:
-            with open(f, "x") as h: h.write(f"{p} since {time.strftime('%F %H:%M')}\n")
+            with open(f, "x") as h: h.write(f"{p} since {time.strftime('%Y-%m-%d %H:%M')}\n")
         except FileExistsError:
             if f.read_text().split()[0] != p: die(f"{a[1]} is taken: " + f.read_text().strip())
         print(a[1], "is yours:", f.read_text().strip())
@@ -64,7 +65,7 @@ elif a[0] in ("lock", "unlock") and len(a) == 3 and a[1] in ("desk", "browser"):
         f.unlink(missing_ok=True); print(a[1], "is free")
 elif a[0] == "note" and len(a) > 2:
     p = program(a[1]) if a[1] not in ("senior", "main") else a[1]; t = " ".join(" ".join(a[2:]).split())
-    with open(ROOT / "team/BOARD.md", "a") as h:
-        fcntl.flock(h, fcntl.LOCK_EX); h.write(f"- {time.strftime('%F %H:%M')} [{p}] {t}\n")
+    with oslock.lock(ROOT / "team/BOARD.md"), open(ROOT / "team/BOARD.md", "a") as h:
+        h.write(f"- {time.strftime('%Y-%m-%d %H:%M')} [{p}] {t}\n")
     print("noted")
 else: die("unknown command\n" + __doc__)

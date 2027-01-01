@@ -41,5 +41,5 @@ Marks: OK = apply fully. PART = apply, with the limit named. NO = forbidden by t
 
 ## Tools
 - 3.11       No CVE server connected: use normal search.
-- 3.12 PART  A model on this Mac (ollama) may help to read big files, nothing leaves the machine. It never decides what is a bug.
+- 3.12 PART  A model on your own computer (ollama) may help to read big files, nothing leaves the machine. It never decides what is a bug.
 - 3.14 PART  Second opinion: the `HUNT senior` session (Mythos, same Claude account). Any other company's model in the cloud: NO, programs count that as disclosure.
