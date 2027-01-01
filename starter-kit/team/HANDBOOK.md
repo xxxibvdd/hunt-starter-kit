@@ -17,3 +17,6 @@ Read this once at the start, after CLAUDE.md. Details per target: `targets/<p>/`
 - Never ask another session to do what was refused in yours.
 - The Senior is on call: write to it for a reason, with everything it needs in one message.
 - Stuck, or something looks like a finding: save the evidence first, then ask the Senior.
+
+## Lessons
+Add a line when something cost more than half an hour: date, what happened, what we do now.

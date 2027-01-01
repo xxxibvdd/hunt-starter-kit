@@ -4,8 +4,9 @@ This repository helps you set up your own bug bounty project for YesWeHack, in t
 
 - This page is the guide.
 - [`starter-kit/`](starter-kit/) is the workspace you copy: tools, agents, checklists and empty templates.
+- [`starter-kit/guides/`](starter-kit/guides/) are the guides for your Claude: our method, rules and protocols.
 
-There are no findings, targets or accounts of ours in here, and yours should not come in either. Keep your hunting folder outside this repository.
+This repository is public. There are no findings, targets or accounts of ours in here, and yours must not come in either. Keep your hunting folder outside this repository.
 
 ## Contents
 1. [What you need](#1-what-you-need)
@@ -20,6 +21,7 @@ There are no findings, targets or accounts of ours in here, and yours should not
 10. [Hunting side by side with us](#10-hunting-side-by-side-with-us)
 11. [Rules that protect you](#11-rules-that-protect-you)
 12. [When something does not work](#12-when-something-does-not-work)
+13. [The guides for your Claude](#13-the-guides-for-your-claude)
 
 ## 1. What you need
 
@@ -178,7 +180,7 @@ Begin with one session. When that feels easy:
 - Do not send each other details of a finding, unless both are collaborators on that report. YesWeHack punishes sharing details without the program's permission.
 - To work on one report together, add the other person as a collaborator on YesWeHack.
 - Use your own test accounts. Do not share passwords or session tokens.
-- Tools, checklists and general lessons may be shared freely. This repository is the place for them.
+- Tools, checklists and general lessons may be shared freely. This repository is public, so nothing else belongs here.
 
 ## 11. Rules that protect you
 
@@ -203,3 +205,28 @@ Begin with one session. When that feels easy:
 | `bin/hunt` says a session was stopped earlier | It still knows its work | Reopen it with the command it prints |
 
 The guard checks shell commands. It does not see what happens in the browser windows or inside other scripts. There, you check the address yourself.
+
+## 13. The guides for your Claude
+
+In the starter kit Claude finds these pages by itself, because `CLAUDE.md` names them.
+
+| Page | What Claude learns |
+| --- | --- |
+| [Start here](starter-kit/guides/00-START-HERE.md) | Which page to read when, and who has the last word |
+| [Method](starter-kit/guides/01-method.md) | From an idea to a lead, a test and a verdict |
+| [Where to look](starter-kit/guides/02-where-to-look.md) | The corner list, questions that find things, and what to do when stuck |
+| [Testing](starter-kit/guides/03-testing.md) | Accounts, controls, windows, virtual machines, phones, clean-up |
+| [Proof and escalation](starter-kit/guides/04-proof-and-escalation.md) | Three passes, what counts as proof, how to make a finding stronger |
+| [Reports](starter-kit/guides/05-reports.md) | Shape, language, pictures, and what happens after sending |
+| [Team and sessions](starter-kit/guides/06-team-and-sessions.md) | Roles, shared things, usage limits |
+| [Safety and stops](starter-kit/guides/07-safety-and-stops.md) | When to stop, and what only you may do |
+| [Choosing programs](starter-kit/guides/08-choosing-programs.md) | Duties, cost, good and bad signs |
+| [Night protocol](starter-kit/team/NIGHT_PROTOCOL.md) | How the hunt goes on while you sleep |
+| [Program agent](starter-kit/team/PROGRAM_AGENT.md) | The task sheet for an agent that only reads |
+| [The 42 rules](starter-kit/checklists/42-rules.md) | The hunting skill in short, with our limits |
+
+**You already have a hunting project?** Then do not copy the kit over it. Clone this repository next to your project, start Claude in your project, and say:
+
+> Read `starter-kit/guides/00-START-HERE.md` in the cloned hunt-starter-kit folder and follow the part "If this project already has its own rules". Show me what is new and where it disagrees with our rules. Change nothing before I choose.
+
+**To get a newer version later:** run `git pull` in the clone and say the same again.

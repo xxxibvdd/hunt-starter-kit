@@ -14,6 +14,9 @@ Our bug hunting workspace for YesWeHack, without any of our findings, targets or
 3. Install the two skills we use: the YesWeHack plugin `ywh`, and https://github.com/sanjarbiy/bugbountyrules (read a skill before you install it).
 4. Fill in the lines marked TODO in `CLAUDE.md`.
 
+## The guides
+`guides/` holds our method, written for Claude: how to find leads, test, prove, report, work in a team and when to stop. `CLAUDE.md` tells Claude when to read which page.
+
 ## First program
 1. `bin/new-target <slug from the YesWeHack address> <short name>` creates `targets/<short name>/`.
 2. Read `RULES.md` in full. Complete `out-of-scope.txt` by hand.
